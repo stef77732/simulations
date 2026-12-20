@@ -3,994 +3,844 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Simulación Física MOSFET Canal N (Tipo E y Tipo D)</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <title>Simulador Interactivo de Transistores: BJT, JFET y MOSFET (N/P)</title>
   <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #121826;
+      --panel-2: #182133;
+      --border: #26324d;
+      --text: #e6edf7;
+      --muted: #93a4c3;
+      --accent: #38bdf8;
+      --accent-2: #a78bfa;
+      --electron: #22d3ee;
+      --hole: #fb7185;
+      --ok: #34d399;
+      --warn: #fbbf24;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: 'Inter', sans-serif;
-      background-color: #0b0f19;
-      color: #e2e8f0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
     }
-    .font-mono {
-      font-family: 'JetBrains Mono', monospace;
+
+    header {
+      padding: 18px 24px;
+      background: linear-gradient(90deg, #0f172a, #162038);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
     }
-    /* Custom Range Slider */
-    input[type="range"] {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 100%;
-      height: 8px;
-      border-radius: 9999px;
-      background: #1e293b;
-      outline: none;
+    header h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.2px;
     }
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
-      background: #38bdf8;
-      border: 2px solid #e0f2fe;
+    header p {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 16px;
+    }
+    @media (max-width: 980px) {
+      .container { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 13px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-weight: 600;
       cursor: pointer;
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
-      transition: transform 0.15s ease;
+      transition: all 0.15s ease;
     }
-    input[type="range"]::-webkit-slider-thumb:hover {
-      transform: scale(1.15);
+    button:hover { border-color: var(--accent); }
+    button.active {
+      background: var(--accent);
+      color: #06101c;
+      border-color: var(--accent);
     }
-    input[type="range"].vds-slider::-webkit-slider-thumb {
-      background: #34d399;
-      border-color: #d1fae5;
-      box-shadow: 0 0 10px rgba(52, 211, 153, 0.7);
+    button.pol-active {
+      background: var(--accent-2);
+      color: #0b0618;
+      border-color: var(--accent-2);
+    }
+
+    .canvas-wrap {
+      position: relative;
+      background: #070b12;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
     }
     canvas {
       display: block;
       width: 100%;
-      height: 100%;
     }
-    .glass-panel {
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(51, 65, 85, 0.8);
-      backdrop-filter: blur(8px);
+    #simCanvas { height: 390px; }
+    #curveCanvas { height: 185px; margin-top: 12px; background: #070b12; border-radius: 8px; border: 1px solid var(--border); }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .control-group {
+      margin-bottom: 16px;
+    }
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      margin-bottom: 6px;
+    }
+    .val {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .regime-box {
+      background: var(--panel-2);
+      border-left: 4px solid var(--ok);
+      padding: 10px 12px;
+      border-radius: 6px;
+      margin-bottom: 14px;
+    }
+    .regime-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+    .regime-desc {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .metric {
+      background: #0d1320;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .metric span {
+      display: block;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+    .metric strong {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.98rem;
+      color: var(--text);
+    }
+
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .presets button {
+      font-size: 0.78rem;
+      padding: 6px 9px;
+      flex: 1 1 auto;
+    }
+
+    .summary-section {
+      max-width: 1280px;
+      margin: 0 auto 28px auto;
+      padding: 0 18px;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .sum-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .sum-card h3 {
+      font-size: 0.96rem;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+    .sum-card p, .sum-card li {
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
+    .sum-card ul {
+      margin-top: 6px;
+      padding-left: 16px;
     }
   </style>
 </head>
-<body class="min-h-screen p-3 sm:p-6">
-  <div class="max-w-7xl mx-auto space-y-5">
-    
-    <!-- Encabezado -->
-    <header class="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 shadow-xl">
-      <div>
-        <div class="flex items-center gap-2">
-          <span class="inline-block w-3 h-3 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_8px_#22d3ee]"></span>
-          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">
-            Simulador Físico MOSFET de Canal N
-          </h1>
+<body>
+  <header>
+    <div>
+      <h1>Simulador Físico de Transistores</h1>
+      <p>Vista interna de materiales, portadores (e⁻ / h⁺), regiones de agotamiento y canal en tiempo real</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <div class="toolbar">
+        <div class="btn-group" id="deviceBtns">
+          <button data-dev="MOSFET_E" class="active">MOSFET Tipo E</button>
+          <button data-dev="MOSFET_D">MOSFET Tipo D</button>
+          <button data-dev="JFET">JFET</button>
+          <button data-dev="BJT">BJT</button>
         </div>
-        <p class="text-sm text-slate-400 mt-1">
-          Visualización microscópica de electrones, huecos, iones fijos y campo eléctrico en semiconductores.
-        </p>
-      </div>
-
-      <!-- Selector de Tipo E / D -->
-      <div class="flex bg-slate-900/90 p-1.5 rounded-xl border border-slate-700 self-start lg:self-auto">
-        <button id="btnTypeE" class="px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-500/25">
-          Tipo E (Enriquecimiento)
-        </button>
-        <button id="btnTypeD" class="px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 text-slate-300 hover:text-white">
-          Tipo D (Empobrecimiento)
-        </button>
-      </div>
-    </header>
-
-    <!-- Grid Principal -->
-    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
-      
-      <!-- Columna Izquierda (Visualización + Controles) -->
-      <div class="xl:col-span-8 space-y-5">
-        
-        <!-- Canvas Principal: Corte Transversal -->
-        <div class="glass-panel rounded-2xl overflow-hidden shadow-2xl">
-          <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-900/50">
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-mono uppercase tracking-wider text-slate-400">Corte Transversal Físico</span>
-              <span id="badgeDevice" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                MOSFET-E | Vth = +2.0 V
-              </span>
-            </div>
-            <div id="badgeState" class="text-xs font-bold px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
-              CORTE (Sin canal)
-            </div>
-          </div>
-
-          <div class="relative w-full aspect-[16/9] min-h-[300px] sm:min-h-[380px] bg-[#070b14]">
-            <canvas id="mosfetCanvas"></canvas>
-          </div>
-
-          <!-- Leyenda de Materiales y Partículas -->
-          <div class="px-4 py-3 bg-slate-900/70 border-t border-slate-800 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-300">
-            <div class="flex items-center gap-1.5">
-              <span class="w-3.5 h-3.5 rounded-sm bg-[#94a3b8] inline-block border border-slate-500"></span>
-              <span>Metal (G, S, D)</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span class="w-3.5 h-3.5 rounded-sm bg-[#334155] inline-block border border-cyan-400/50"></span>
-              <span>Óxido SiO₂ (Aislante)</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span class="w-3.5 h-3.5 rounded-sm bg-[#1d4ed8] inline-block border border-blue-400"></span>
-              <span>Región N⁺ / Canal N</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span class="w-3.5 h-3.5 rounded-sm bg-[#3b1d2e] inline-block border border-rose-400/40"></span>
-              <span>Sustrato P</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span class="w-3.5 h-3.5 rounded-full bg-[#38bdf8] inline-flex items-center justify-center text-[10px] font-bold text-slate-950">-</span>
-              <span>Electrón (e⁻)</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span class="w-3.5 h-3.5 rounded-full border-2 border-[#fb7185] inline-flex items-center justify-center text-[10px] font-bold text-[#fb7185]">+</span>
-              <span>Hueco (h⁺)</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span class="w-3.5 h-3.5 rounded-sm border border-dashed border-amber-400/70 bg-amber-500/10 inline-flex items-center justify-center text-[10px] text-amber-300">-</span>
-              <span>Ion Aceptor Fijo</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Panel de Controles Interactivos -->
-        <div class="glass-panel rounded-2xl p-4 sm:p-5 space-y-5 shadow-xl">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <!-- Control Vgs -->
-            <div class="space-y-2.5">
-              <div class="flex items-center justify-between">
-                <label for="sliderVgs" class="text-sm font-semibold text-slate-200">
-                  Tensión Gate-Source (<span class="font-mono text-cyan-400">V<sub>GS</sub></span>)
-                </label>
-                <span id="valVgs" class="font-mono text-lg font-bold text-cyan-400 bg-cyan-950/60 px-2.5 py-0.5 rounded-lg border border-cyan-500/30">
-                  0.0 V
-                </span>
-              </div>
-              <input type="range" id="sliderVgs" min="-2" max="6" step="0.1" value="0">
-              <div class="flex justify-between text-xs font-mono text-slate-400">
-                <span id="vgsMinLabel">-2.0 V</span>
-                <span id="vgsRefLabel" class="text-amber-400">Vth = +2.0 V</span>
-                <span id="vgsMaxLabel">+6.0 V</span>
-              </div>
-            </div>
-
-            <!-- Control Vds -->
-            <div class="space-y-2.5">
-              <div class="flex items-center justify-between">
-                <label for="sliderVds" class="text-sm font-semibold text-slate-200">
-                  Tensión Drain-Source (<span class="font-mono text-emerald-400">V<sub>DS</sub></span>)
-                </label>
-                <span id="valVds" class="font-mono text-lg font-bold text-emerald-400 bg-emerald-950/60 px-2.5 py-0.5 rounded-lg border border-emerald-500/30">
-                  2.0 V
-                </span>
-              </div>
-              <input type="range" id="sliderVds" class="vds-slider" min="0" max="5" step="0.1" value="2">
-              <div class="flex justify-between text-xs font-mono text-slate-400">
-                <span>0.0 V</span>
-                <span class="text-emerald-400/80">Flujo S → D</span>
-                <span>+5.0 V</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Botones Rápidos de Casos Clave -->
-          <div class="pt-3 border-t border-slate-800">
-            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
-              Casos Clave de Variación de V<sub>GS</sub>:
-            </p>
-            <div id="presetButtons" class="flex flex-wrap gap-2">
-              <!-- Se llenan dinámicamente con JS -->
-            </div>
-          </div>
+        <div class="btn-group" id="polBtns">
+          <button data-pol="N" class="pol-active">Canal N / NPN</button>
+          <button data-pol="P">Canal P / PNP</button>
         </div>
       </div>
 
-      <!-- Columna Derecha (Métricas + Gráfica + Explicación) -->
-      <div class="xl:col-span-4 space-y-5">
-        
-        <!-- Lecturas Eléctricas -->
-        <div class="grid grid-cols-2 gap-3">
-          <div class="glass-panel rounded-2xl p-4">
-            <p class="text-xs text-slate-400 uppercase tracking-wider">Corriente Drain (I<sub>D</sub>)</p>
-            <p id="valId" class="font-mono text-2xl font-bold text-white mt-1">0.00 <span class="text-sm text-slate-400">mA</span></p>
-          </div>
-          <div class="glass-panel rounded-2xl p-4">
-            <p class="text-xs text-slate-400 uppercase tracking-wider">Conductividad Canal</p>
-            <p id="valCond" class="font-mono text-2xl font-bold text-cyan-400 mt-1">0<span class="text-sm text-slate-400">%</span></p>
-          </div>
-        </div>
+      <div class="canvas-wrap">
+        <canvas id="simCanvas"></canvas>
+      </div>
 
-        <!-- Curva Característica Id vs Vgs -->
-        <div class="glass-panel rounded-2xl overflow-hidden shadow-xl">
-          <div class="px-4 py-2.5 border-b border-slate-800 bg-slate-900/50 flex justify-between items-center">
-            <span class="text-xs font-mono uppercase tracking-wider text-slate-300">Curva de Transferencia (I<sub>D</sub> vs V<sub>GS</sub>)</span>
-            <span id="graphTag" class="text-[11px] font-mono text-cyan-400">Tiempo real</span>
-          </div>
-          <div class="relative w-full h-52 bg-[#070b14]">
-            <canvas id="graphCanvas"></canvas>
-          </div>
-        </div>
+      <div class="legend">
+        <span><i class="dot" style="background: var(--electron)"></i>Electrones (e⁻)</span>
+        <span><i class="dot" style="background: var(--hole)"></i>Huecos (h⁺)</span>
+        <span><i class="dot" style="background: #1e293b; border: 1px dashed #64748b"></i>Región de agotamiento</span>
+        <span><i class="dot" style="background: #38bdf8"></i>Óxido SiO₂ / Aislante</span>
+      </div>
+    </section>
 
-        <!-- Panel Explicativo Dinámico -->
-        <div class="glass-panel rounded-2xl p-4 sm:p-5 space-y-3 shadow-xl border-l-4 border-l-cyan-400" id="explanationCard">
-          <div class="flex items-center justify-between gap-2">
-            <h2 id="expTitle" class="text-base font-bold text-white">Corte (Sin canal)</h2>
-          </div>
-          <p id="expBody" class="text-sm text-slate-300 leading-relaxed">
-            Cargando explicación física...
-          </p>
-          <div class="bg-slate-900/80 rounded-xl p-3 border border-slate-800 space-y-1.5 text-xs text-slate-300">
-            <div class="flex items-start gap-2">
-              <span class="text-cyan-400 font-bold">•</span>
-              <span id="expElectrons">Comportamiento de electrones y huecos.</span>
-            </div>
-            <div class="flex items-start gap-2">
-              <span class="text-amber-400 font-bold">•</span>
-              <span id="expField">Estado del campo eléctrico y región de agotamiento.</span>
-            </div>
-          </div>
-        </div>
+    <aside class="card">
+      <div class="regime-box" id="regimeBox">
+        <div class="regime-title" id="regimeTitle">Corte</div>
+        <div class="regime-desc" id="regimeDesc">No hay canal conductor formado.</div>
+      </div>
 
+      <div class="control-group">
+        <div class="control-label">
+          <span id="ctrl1Label">Vgs (Gate - Source)</span>
+          <span class="val" id="ctrl1Val">0.0 V</span>
+        </div>
+        <input type="range" id="ctrl1" min="0" max="6" step="0.1" value="0" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span id="ctrl2Label">Vds (Drain - Source)</span>
+          <span class="val" id="ctrl2Val">3.0 V</span>
+        </div>
+        <input type="range" id="ctrl2" min="0" max="8" step="0.1" value="3" />
+      </div>
+
+      <div class="metrics">
+        <div class="metric">
+          <span id="m1Label">Corriente Id</span>
+          <strong id="m1Val">0.00 mA</strong>
+        </div>
+        <div class="metric">
+          <span id="m2Label">Parámetro</span>
+          <strong id="m2Val">Vth = 2.0 V</strong>
+        </div>
+      </div>
+
+      <div class="control-label" style="margin-bottom:6px;">
+        <span>Casos rápidos</span>
+      </div>
+      <div class="presets" id="presets"></div>
+
+      <canvas id="curveCanvas"></canvas>
+    </aside>
+  </main>
+
+  <section class="summary-section">
+    <h2 style="font-size:1.05rem; margin-bottom:4px;">Resumen rápido de cada transistor</h2>
+    <div class="summary-grid">
+      <div class="sum-card">
+        <h3>BJT (Bipolar de Unión)</h3>
+        <p>Controlado por corriente (Ib gobierna Ic). Conduce mediante electrones y huecos a través de uniones PN.</p>
+        <ul>
+          <li><strong>NPN:</strong> portadores principales electrones; se activa con Vbe > 0.7 V.</li>
+          <li><strong>PNP:</strong> portadores principales huecos; se activa con Veb > 0.7 V.</li>
+        </ul>
+      </div>
+      <div class="sum-card">
+        <h3>JFET / JOFET (Efecto de Campo)</h3>
+        <p>Unipolar controlado por voltaje (Vgs). Usa uniones PN en inversa en la compuerta para estrangular un canal ya existente.</p>
+        <ul>
+          <li><strong>Canal N:</strong> conduce a Vgs = 0; se cierra con Vgs negativo.</li>
+          <li><strong>Canal P:</strong> conduce a Vgs = 0; se cierra con Vgs positivo.</li>
+        </ul>
+      </div>
+      <div class="sum-card">
+        <h3>MOSFET Enriquecimiento (Tipo E)</h3>
+        <p>Compuerta aislada con SiO₂ (corriente de gate casi nula). Está apagado a Vgs = 0 y requiere superar Vth para crear el canal.</p>
+        <ul>
+          <li><strong>Canal N:</strong> se enciende con Vgs positivo (> Vth).</li>
+          <li><strong>Canal P:</strong> se enciende con Vgs negativo (< Vth).</li>
+        </ul>
+      </div>
+      <div class="sum-card">
+        <h3>MOSFET Deplexión (Tipo D)</h3>
+        <p>Compuerta aislada con SiO₂ y canal físico preexistente a Vgs = 0. Admite polarización positiva y negativa.</p>
+        <ul>
+          <li><strong>Canal N:</strong> aumenta con Vgs > 0 y se agota con Vgs < 0.</li>
+          <li><strong>Canal P:</strong> aumenta con Vgs < 0 y se agota con Vgs > 0.</li>
+        </ul>
       </div>
     </div>
-  </div>
+  </section>
 
   <script>
-    /**
-     * Simulador Físico Interactivo de MOSFET Canal N (Tipo E y Tipo D)
-     * Todo el estado físico, partículas y renderizado se calculan en tiempo real.
-     */
+    const simCanvas = document.getElementById('simCanvas');
+    const sctx = simCanvas.getContext('2d');
+    const curveCanvas = document.getElementById('curveCanvas');
+    const cctx = curveCanvas.getContext('2d');
 
-    const state = {
-      type: 'E', // 'E' = Enriquecimiento, 'D' = Empobrecimiento
-      vgs: 0.0,
-      vds: 2.0,
-      vthE: 2.0, // Umbral Tipo E (+2.0 V)
-      vpD: -3.0, // Estrangulamiento Tipo D (-3.0 V)
-      id: 0.0,   // Corriente en mA
-      conductivity: 0.0, // 0 a 1
-      regime: '',
-      time: 0
+    let state = {
+      dev: 'MOSFET_E',
+      pol: 'N',
+      v1: 0,
+      v2: 3,
+      particles: []
     };
 
-    // Referencias DOM
-    const btnTypeE = document.getElementById('btnTypeE');
-    const btnTypeD = document.getElementById('btnTypeD');
-    const sliderVgs = document.getElementById('sliderVgs');
-    const sliderVds = document.getElementById('sliderVds');
-    const valVgs = document.getElementById('valVgs');
-    const valVds = document.getElementById('valVds');
-    const vgsMinLabel = document.getElementById('vgsMinLabel');
-    const vgsRefLabel = document.getElementById('vgsRefLabel');
-    const vgsMaxLabel = document.getElementById('vgsMaxLabel');
-    const presetButtons = document.getElementById('presetButtons');
-    const badgeDevice = document.getElementById('badgeDevice');
-    const badgeState = document.getElementById('badgeState');
-    const valId = document.getElementById('valId');
-    const valCond = document.getElementById('valCond');
-    const expTitle = document.getElementById('expTitle');
-    const expBody = document.getElementById('expBody');
-    const expElectrons = document.getElementById('expElectrons');
-    const expField = document.getElementById('expField');
-    const explanationCard = document.getElementById('explanationCard');
+    const ctrl1 = document.getElementById('ctrl1');
+    const ctrl2 = document.getElementById('ctrl2');
+    const ctrl1Label = document.getElementById('ctrl1Label');
+    const ctrl2Label = document.getElementById('ctrl2Label');
+    const ctrl1Val = document.getElementById('ctrl1Val');
+    const ctrl2Val = document.getElementById('ctrl2Val');
+    const m1Label = document.getElementById('m1Label');
+    const m1Val = document.getElementById('m1Val');
+    const m2Label = document.getElementById('m2Label');
+    const m2Val = document.getElementById('m2Val');
+    const regimeTitle = document.getElementById('regimeTitle');
+    const regimeDesc = document.getElementById('regimeDesc');
+    const regimeBox = document.getElementById('regimeBox');
+    const presetsEl = document.getElementById('presets');
 
-    const mosfetCanvas = document.getElementById('mosfetCanvas');
-    const mCtx = mosfetCanvas.getContext('2d');
-    const graphCanvas = document.getElementById('graphCanvas');
-    const gCtx = graphCanvas.getContext('2d');
+    function resizeCanvases() {
+      const r1 = simCanvas.getBoundingClientRect();
+      simCanvas.width = Math.max(320, Math.floor(r1.width * devicePixelRatio));
+      simCanvas.height = Math.max(260, Math.floor(r1.height * devicePixelRatio));
+      sctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
 
-    // Partículas simuladas (coordenadas normalizadas 0..1 dentro de sus respectivas zonas)
-    const channelElectrons = [];
-    const substrateHoles = [];
-    const nPlusElectrons = [];
+      const r2 = curveCanvas.getBoundingClientRect();
+      curveCanvas.width = Math.max(220, Math.floor(r2.width * devicePixelRatio));
+      curveCanvas.height = Math.max(140, Math.floor(r2.height * devicePixelRatio));
+      cctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvases);
 
     function initParticles() {
-      channelElectrons.length = 0;
-      for (let i = 0; i < 65; i++) {
-        channelElectrons.push({
+      state.particles = [];
+      for (let i = 0; i < 95; i++) {
+        state.particles.push({
           x: Math.random(),
           y: Math.random(),
-          speedFactor: 0.7 + Math.random() * 0.6
-        });
-      }
-
-      substrateHoles.length = 0;
-      for (let i = 0; i < 38; i++) {
-        substrateHoles.push({
-          x: Math.random(),
-          y: Math.random(),
-          phase: Math.random() * Math.PI * 2,
-          speed: 0.5 + Math.random() * 0.8
-        });
-      }
-
-      nPlusElectrons.length = 0;
-      for (let i = 0; i < 28; i++) {
-        nPlusElectrons.push({
-          side: i < 14 ? 'S' : 'D',
-          x: Math.random(),
-          y: Math.random(),
-          phase: Math.random() * Math.PI * 2
+          speed: 0.4 + Math.random() * 0.8,
+          jitter: Math.random() * Math.PI * 2
         });
       }
     }
 
-    /**
-     * Modelo matemático simplificado de corriente Id (mA) para MOSFET Canal N
-     */
-    function calculateId(type, vgs, vds) {
-      if (type === 'E') {
-        const k = 1.2; // mA/V^2
-        if (vgs < state.vthE) return 0;
-        const vov = vgs - state.vthE;
-        if (vds < vov) {
-          return k * (vov * vds - 0.5 * vds * vds); // Zona Óhmica
-        } else {
-          return 0.5 * k * vov * vov; // Saturación
-        }
+    function configureControls() {
+      const isN = state.pol === 'N';
+      if (state.dev === 'MOSFET_E') {
+        ctrl1Label.textContent = isN ? 'Vgs (Gate - Source)' : 'Vgs (Gate - Source)';
+        ctrl2Label.textContent = isN ? 'Vds (Drain - Source)' : 'Vds (Drain - Source)';
+        ctrl1.min = isN ? 0 : -6;
+        ctrl1.max = isN ? 6 : 0;
+        ctrl1.value = isN ? 3.5 : -3.5;
+        ctrl2.min = isN ? 0 : -8;
+        ctrl2.max = isN ? 8 : 0;
+        ctrl2.value = isN ? 4 : -4;
+        setPresets(isN ? [
+          ['Corte (0V)', 0, 4], ['Umbral (2V)', 2, 4], ['Triodo', 4.5, 1.2], ['Saturación', 4.5, 5.5]
+        ] : [
+          ['Corte (0V)', 0, -4], ['Umbral (-2V)', -2, -4], ['Triodo', -4.5, -1.2], ['Saturación', -4.5, -5.5]
+        ]);
+      } else if (state.dev === 'MOSFET_D') {
+        ctrl1Label.textContent = 'Vgs (Gate - Source)';
+        ctrl2Label.textContent = 'Vds (Drain - Source)';
+        ctrl1.min = isN ? -5 : -3;
+        ctrl1.max = isN ? 3 : 5;
+        ctrl1.value = 0;
+        ctrl2.min = isN ? 0 : -8;
+        ctrl2.max = isN ? 8 : 0;
+        ctrl2.value = isN ? 4 : -4;
+        setPresets(isN ? [
+          ['Corte (-4V)', -4.2, 4], ['Agotamiento', -1.8, 4], ['Idss (0V)', 0, 4.5], ['Enriquecimiento', 2.2, 4.5]
+        ] : [
+          ['Corte (+4V)', 4.2, -4], ['Agotamiento', 1.8, -4], ['Idss (0V)', 0, -4.5], ['Enriquecimiento', -2.2, -4.5]
+        ]);
+      } else if (state.dev === 'JFET') {
+        ctrl1Label.textContent = 'Vgs (Gate - Source)';
+        ctrl2Label.textContent = 'Vds (Drain - Source)';
+        ctrl1.min = isN ? -5 : 0;
+        ctrl1.max = isN ? 0 : 5;
+        ctrl1.value = isN ? -1 : 1;
+        ctrl2.min = isN ? 0 : -8;
+        ctrl2.max = isN ? 8 : 0;
+        ctrl2.value = isN ? 4 : -4;
+        setPresets(isN ? [
+          ['Idss (0V)', 0, 5], ['Óhmica', -0.5, 1.0], ['Saturación', -1.5, 4.5], ['Pinch-off (-4V)', -4.2, 4.5]
+        ] : [
+          ['Idss (0V)', 0, -5], ['Óhmica', 0.5, -1.0], ['Saturación', 1.5, -4.5], ['Pinch-off (+4V)', 4.2, -4.5]
+        ]);
       } else {
-        // Tipo D (Shockley) con modulación lineal si Vds es pequeño
-        const idss = 6.0; // mA a Vgs = 0
-        const vp = state.vpD;
-        if (vgs <= vp) return 0;
-        const vov = vgs - vp; // positivo
-        const idSat = idss * Math.pow(1 - vgs / vp, 2);
-        if (vds < vov) {
-          // Transición suave óhmica -> saturación
-          const ratio = vds / vov;
-          return idSat * (2 * ratio - ratio * ratio);
-        }
-        return idSat;
+        ctrl1Label.textContent = isN ? 'Vbe (Base - Emisor)' : 'Veb (Emisor - Base)';
+        ctrl2Label.textContent = isN ? 'Vce (Colector - Emisor)' : 'Vec (Emisor - Colector)';
+        ctrl1.min = 0; ctrl1.max = 1.0; ctrl1.step = 0.02; ctrl1.value = 0.72;
+        ctrl2.min = 0; ctrl2.max = 8.0; ctrl2.step = 0.1; ctrl2.value = 4.0;
+        setPresets([
+          ['Corte (0.3V)', 0.3, 4], ['Saturación', 0.85, 0.2], ['Activa', 0.72, 4.0], ['Alta Ic', 0.88, 5.5]
+        ]);
       }
+      if (state.dev !== 'BJT') { ctrl1.step = 0.1; ctrl2.step = 0.1; }
+      syncInputs();
     }
 
-    /**
-     * Actualiza el estado físico y los textos explicativos
-     */
-    function updatePhysicsAndUI() {
-      state.id = calculateId(state.type, state.vgs, state.vds);
-      valVgs.textContent = `${state.vgs >= 0 ? '+' : ''}${state.vgs.toFixed(1)} V`;
-      valVds.textContent = `+${state.vds.toFixed(1)} V`;
-      valId.innerHTML = `${state.id.toFixed(2)} <span class="text-sm text-slate-400">mA</span>`;
-
-      if (state.type === 'E') {
-        const vov = state.vgs - state.vthE;
-        state.conductivity = Math.max(0, Math.min(1, vov / 4.0));
-        valCond.innerHTML = `${Math.round(state.conductivity * 100)}<span class="text-sm text-slate-400">%</span>`;
-
-        if (state.vgs < 0) {
-          setRegime(
-            'Acumulación (Corte)',
-            'bg-rose-500/20 text-rose-300 border-rose-500/40',
-            'border-l-rose-400',
-            'Al aplicar un voltaje negativo en el Gate, el campo eléctrico apunta hacia arriba y atrae huecos mayoritarios (+) del sustrato P hacia la superficie bajo el SiO₂.',
-            'Los huecos (+) se acumulan bajo el óxido y no hay electrones libres para formar un canal.',
-            'Campo eléctrico invertido (Sustrato → Gate). Unión P-N+ bloqueada; Id = 0 mA.'
-          );
-        } else if (state.vgs === 0) {
-          setRegime(
-            'Corte (Sin canal)',
-            'bg-amber-500/20 text-amber-300 border-amber-500/40',
-            'border-l-amber-400',
-            'El MOSFET Tipo E es "normalmente apagado". No existe un canal físico entre Source y Drain, por lo que no puede circular corriente aunque exista Vds.',
-            'Los electrones están confinados en las regiones N+ (S y D). Los huecos están distribuidos en el sustrato P.',
-            'Campo eléctrico nulo bajo el Gate. Solo existen pequeñas zonas de agotamiento naturales en S y D.'
-          );
-        } else if (state.vgs > 0 && state.vgs < state.vthE) {
-          setRegime(
-            'Agotamiento (Sub-umbral)',
-            'bg-orange-500/20 text-orange-300 border-orange-500/40',
-            'border-l-orange-400',
-            `Vgs es positivo pero aún menor al voltaje umbral (Vth = +${state.vthE.toFixed(1)} V). El campo repele los huecos (+) hacia el interior del sustrato dejando iones aceptores fijos (-).`,
-            'Se forma una zona libre de portadores móviles bajo el SiO₂, pero aún no hay suficientes electrones para conducir.',
-            'Campo eléctrico (Gate → Sustrato) creciendo y expandiendo la región de agotamiento.'
-          );
-        } else {
-          const isOhmic = state.vds < vov;
-          if (state.vds === 0) {
-            setRegime(
-              'Inversión (Canal creado, Vds = 0)',
-              'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
-              'border-l-cyan-400',
-              'El voltaje supera Vth y se ha formado la capa de inversión (canal N). Al ser Vds = 0 V, no hay fuerza motriz lateral para mover los electrones.',
-              'Los electrones minoritarios atraídos forman un puente N continuo entre S y D, pero sin flujo neto.',
-              'Campo eléctrico fuerte bajo el SiO₂ manteniendo el canal N abierto.'
-            );
-          } else if (isOhmic) {
-            setRegime(
-              'Zona Óhmica / Triodo (Conducción)',
-              'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
-              'border-l-emerald-400',
-              'El canal de inversión N está completamente formado de Source a Drain. Al aumentar Vds, el MOSFET actúa como una resistencia controlada por voltaje.',
-              `Los electrones fluyen continuamente de S → D con alta densidad. Id = ${state.id.toFixed(2)} mA.`,
-              'El campo vertical mantiene el canal abierto; el campo lateral acelera los electrones.'
-            );
-          } else {
-            setRegime(
-              'Saturación (Pinch-off en Drain)',
-              'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
-              'border-l-cyan-400',
-              'Vds es mayor que (Vgs - Vth). El canal se estrecha (estrangula) cerca del Drain debido al mayor potencial del Drain, pero los electrones siguen cruzando a velocidad constante.',
-              `Los electrones fluyen de S → D y son barridos hacia el Drain por el fuerte campo eléctrico local.`,
-              'Canal en cuña (más ancho en Source, estrangulado en Drain). Corriente Id saturada.'
-            );
-          }
-        }
-      } else {
-        // Tipo D
-        const vov = state.vgs - state.vpD;
-        state.conductivity = Math.max(0, Math.min(1, vov / 7.0));
-        valCond.innerHTML = `${Math.round(state.conductivity * 100)}<span class="text-sm text-slate-400">%</span>`;
-
-        if (state.vgs <= state.vpD) {
-          setRegime(
-            'Corte / Estrangulamiento (Vgs ≤ Vp)',
-            'bg-rose-500/20 text-rose-300 border-rose-500/40',
-            'border-l-rose-400',
-            `El voltaje negativo en el Gate ha superado la tensión de estrangulamiento (Vp = ${state.vpD.toFixed(1)} V). El canal físico N preexistente ha sido vaciado por completo.`,
-            'Casi todos los electrones han sido repelidos fuera del canal; los huecos (+) son atraídos hacia la parte superior.',
-            'Región de agotamiento cubriendo todo el canal físico N. Corriente Id = 0 mA.'
-          );
-        } else if (state.vgs > state.vpD && state.vgs < 0) {
-          setRegime(
-            'Modo Empobrecimiento (Parcial)',
-            'bg-amber-500/20 text-amber-300 border-amber-500/40',
-            'border-l-amber-400',
-            'El voltaje negativo en el Gate repele parcialmente los electrones del canal físico N hacia el sustrato, reduciendo su espesor y conductividad.',
-            `Menor densidad de electrones fluyendo de S → D respecto a Vgs = 0 V. Id = ${state.id.toFixed(2)} mA.`,
-            'Campo eléctrico invertido (Sustrato → Gate) estrechando el canal N desde arriba.'
-          );
-        } else if (state.vgs === 0) {
-          setRegime(
-            'Canal Natural Activo (Vgs = 0 V)',
-            'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
-            'border-l-emerald-400',
-            'El MOSFET Tipo D es "normalmente encendido". Incluso sin voltaje en el Gate, su canal físico N implantado permite el libre paso de electrones.',
-            `Flujo nominal de electrones de S → D (Idss). Id = ${state.id.toFixed(2)} mA.`,
-            'Sin campo vertical impuesto por el Gate; el canal N mantiene su geometría natural.'
-          );
-        } else {
-          setRegime(
-            'Modo Enriquecimiento (Vgs > 0 V)',
-            'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
-            'border-l-cyan-400',
-            '¡Un MOSFET Tipo D también puede enriquecerse! Al aplicar Vgs positivo, el Gate atrae electrones adicionales hacia el canal N preexistente, aumentando aún más su conductividad.',
-            `Alta densidad y velocidad de electrones fluyendo de S → D. Id = ${state.id.toFixed(2)} mA.`,
-            'Campo eléctrico (Gate → Sustrato) expandiendo el canal N y aumentando la corriente.'
-          );
-        }
-      }
-    }
-
-    function setRegime(title, badgeClasses, borderClass, body, electronsText, fieldText) {
-      state.regime = title;
-      badgeState.textContent = title;
-      badgeState.className = `text-xs font-bold px-3 py-1 rounded-full border ${badgeClasses}`;
-      explanationCard.className = `glass-panel rounded-2xl p-4 sm:p-5 space-y-3 shadow-xl border-l-4 ${borderClass}`;
-      expTitle.textContent = title;
-      expBody.textContent = body;
-      expElectrons.textContent = electronsText;
-      expField.textContent = fieldText;
-    }
-
-    /**
-     * Renderiza los botones rápidos según el tipo de MOSFET
-     */
-    function renderPresets() {
-      presetButtons.innerHTML = '';
-      const presets = state.type === 'E' ? [
-        { label: 'Acumulación (-1.5 V)', vgs: -1.5 },
-        { label: 'Corte (0.0 V)', vgs: 0.0 },
-        { label: 'Agotamiento (+1.2 V)', vgs: 1.2 },
-        { label: 'Inversión (+3.5 V)', vgs: 3.5 },
-        { label: 'Fuerte (+5.5 V)', vgs: 5.5 }
-      ] : [
-        { label: 'Corte / Vp (-4.0 V)', vgs: -4.0 },
-        { label: 'Empobrecimiento (-1.5 V)', vgs: -1.5 },
-        { label: 'Canal Natural (0.0 V)', vgs: 0.0 },
-        { label: 'Enriquecimiento (+2.5 V)', vgs: 2.5 }
-      ];
-
-      presets.forEach(p => {
+    function setPresets(list) {
+      presetsEl.innerHTML = '';
+      list.forEach(([label, a, b]) => {
         const btn = document.createElement('button');
-        btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all hover:border-cyan-400/50 active:scale-95';
-        btn.textContent = p.label;
-        btn.addEventListener('click', () => {
-          state.vgs = p.vgs;
-          sliderVgs.value = p.vgs;
-          updatePhysicsAndUI();
-        });
-        presetButtons.appendChild(btn);
+        btn.textContent = label;
+        btn.onclick = () => { ctrl1.value = a; ctrl2.value = b; syncInputs(); };
+        presetsEl.appendChild(btn);
       });
     }
 
-    /**
-     * Cambia entre MOSFET Tipo E y Tipo D
-     */
-    function setDeviceType(type) {
-      state.type = type;
-      if (type === 'E') {
-        btnTypeE.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-500/25';
-        btnTypeD.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 text-slate-300 hover:text-white';
-        sliderVgs.min = -2;
-        sliderVgs.max = 6;
-        sliderVgs.value = 0;
-        state.vgs = 0;
-        vgsMinLabel.textContent = '-2.0 V';
-        vgsRefLabel.textContent = `Vth = +${state.vthE.toFixed(1)} V`;
-        vgsMaxLabel.textContent = '+6.0 V';
-        badgeDevice.textContent = `MOSFET-E | Vth = +${state.vthE.toFixed(1)} V`;
-      } else {
-        btnTypeD.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-500/25';
-        btnTypeE.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 text-slate-300 hover:text-white';
-        sliderVgs.min = -5;
-        sliderVgs.max = 4;
-        sliderVgs.value = 0;
-        state.vgs = 0;
-        vgsMinLabel.textContent = '-5.0 V';
-        vgsRefLabel.textContent = `Vp = ${state.vpD.toFixed(1)} V`;
-        vgsMaxLabel.textContent = '+4.0 V';
-        badgeDevice.textContent = `MOSFET-D | Vp = ${state.vpD.toFixed(1)} V`;
-      }
-      renderPresets();
-      updatePhysicsAndUI();
-    }
+    function computeModel(dev, pol, v1, v2) {
+      const isN = pol === 'N';
+      let id = 0, ib = 0, regime = '', desc = '', color = '#34d399', paramTxt = '';
+      let chOpen = 0; // 0..1
 
-    /**
-     * Dibuja el corte transversal animado del MOSFET
-     */
-    function drawMosfet() {
-      const rect = mosfetCanvas.parentElement.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      if (mosfetCanvas.width !== Math.floor(rect.width * dpr) || mosfetCanvas.height !== Math.floor(rect.height * dpr)) {
-        mosfetCanvas.width = Math.floor(rect.width * dpr);
-        mosfetCanvas.height = Math.floor(rect.height * dpr);
-      }
-      mCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const W = rect.width;
-      const H = rect.height;
-      mCtx.clearRect(0, 0, W, H);
-
-      // Coordenadas base del dispositivo
-      const devX = W * 0.1;
-      const devW = W * 0.8;
-      const topMetalY = H * 0.17;
-      const oxideY = H * 0.27;
-      const oxideH = H * 0.085;
-      const subY = oxideY + oxideH;
-      const subH = H * 0.50;
-
-      // Regiones N+ Source y Drain
-      const nW = devW * 0.23;
-      const nH = subH * 0.42;
-      const sX = devX + devW * 0.04;
-      const dX = devX + devW - devW * 0.04 - nW;
-
-      // Canal entre Source y Drain
-      const chX = sX + nW;
-      const chW = dX - chX;
-
-      // 1. Sustrato P (Base)
-      const subGrad = mCtx.createLinearGradient(0, subY, 0, subY + subH);
-      subGrad.addColorStop(0, '#3b1d2e');
-      subGrad.addColorStop(1, '#24101d');
-      mCtx.fillStyle = subGrad;
-      mCtx.fillRect(devX, subY, devW, subH);
-      mCtx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
-      mCtx.lineWidth = 1.5;
-      mCtx.strokeRect(devX, subY, devW, subH);
-
-      // Etiqueta Sustrato P
-      mCtx.fillStyle = 'rgba(251, 113, 133, 0.75)';
-      mCtx.font = 'bold 13px Inter, sans-serif';
-      mCtx.textAlign = 'center';
-      mCtx.fillText('SUSTRATO TIPO P (Body)', devX + devW / 2, subY + subH - 18);
-
-      // 2. Región de Agotamiento (Depletion) y Canal N
-      let depletionDepth = 0;
-      let channelLeftH = 0;
-      let channelRightH = 0;
-
-      if (state.type === 'E') {
-        if (state.vgs > 0 && state.vgs < state.vthE) {
-          depletionDepth = (state.vgs / state.vthE) * subH * 0.30;
-        } else if (state.vgs >= state.vthE) {
-          depletionDepth = subH * 0.30 + (state.vgs - state.vthE) * 4;
-          const vov = state.vgs - state.vthE;
-          const maxChH = subH * 0.24;
-          channelLeftH = Math.min(maxChH, (vov / 4) * maxChH + 8);
-          const pinchFactor = Math.max(0.18, 1 - (state.vds / (vov + 0.01)) * 0.82);
-          channelRightH = channelLeftH * pinchFactor;
-        }
-      } else {
-        // Tipo D: canal físico preexistente
-        const baseChH = subH * 0.19;
-        if (state.vgs <= state.vpD) {
-          depletionDepth = baseChH + subH * 0.14;
-          channelLeftH = 0;
-          channelRightH = 0;
-        } else if (state.vgs < 0) {
-          const depRatio = Math.abs(state.vgs / state.vpD);
-          depletionDepth = baseChH + depRatio * subH * 0.10;
-          channelLeftH = baseChH * (1 - depRatio * 0.92);
-          const pinchFactor = Math.max(0.25, 1 - (state.vds / (state.vgs - state.vpD + 0.5)) * 0.55);
-          channelRightH = channelLeftH * pinchFactor;
+      if (dev === 'MOSFET_E') {
+        const vth = isN ? 2.0 : -2.0;
+        const vov = isN ? (v1 - vth) : (vth - v1);
+        const vdsMag = Math.abs(v2);
+        paramTxt = `Vth = ${vth.toFixed(1)} V`;
+        if (vov <= 0) {
+          id = 0; chOpen = 0; regime = 'Corte';
+          desc = `|Vgs| ≤ |Vth|: no hay inversión, el canal está ausente y no fluye corriente.`;
+          color = '#fb7185';
+        } else if (vdsMag < vov) {
+          id = 1.6 * (vov * vdsMag - 0.5 * vdsMag * vdsMag);
+          chOpen = Math.min(1, vov / 4);
+          regime = 'Óhmica / Triodo';
+          desc = `Canal continuo formado; se comporta como una resistencia controlada por Vgs.`;
+          color = '#fbbf24';
         } else {
-          // Vgs >= 0 (Natural o Enriquecido)
-          depletionDepth = baseChH + subH * 0.06;
-          channelLeftH = Math.min(subH * 0.30, baseChH + (state.vgs / 4) * subH * 0.12);
-          const pinchFactor = Math.max(0.35, 1 - (state.vds / (state.vgs - state.vpD + 1)) * 0.45);
-          channelRightH = channelLeftH * pinchFactor;
+          id = 0.8 * vov * vov;
+          chOpen = Math.min(1, vov / 4);
+          regime = 'Saturación';
+          desc = `Canal estrangulado cerca del Drain; corriente Id casi constante.`;
+          color = '#34d399';
         }
-      }
-
-      // Dibujar Región de Agotamiento (Depletion) con iones aceptores fijos (-)
-      if (depletionDepth > 2) {
-        mCtx.fillStyle = 'rgba(245, 158, 11, 0.12)';
-        mCtx.fillRect(chX - 6, subY, chW + 12, depletionDepth);
-        mCtx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
-        mCtx.setLineDash([5, 4]);
-        mCtx.strokeRect(chX - 6, subY, chW + 12, depletionDepth);
-        mCtx.setLineDash([]);
-
-        // Iones fijos aceptores (-)
-        mCtx.fillStyle = 'rgba(251, 191, 36, 0.65)';
-        mCtx.font = 'bold 11px JetBrains Mono, monospace';
-        mCtx.textAlign = 'center';
-        const cols = 9;
-        const rows = Math.max(1, Math.floor(depletionDepth / 22));
-        for (let r = 0; r < rows; r++) {
-          for (let c = 0; c < cols; c++) {
-            const ix = chX + (c + 0.5) * (chW / cols);
-            const iy = subY + 12 + r * 20;
-            if (iy < subY + depletionDepth - 4) {
-              mCtx.beginPath();
-              mCtx.arc(ix, iy, 6.5, 0, Math.PI * 2);
-              mCtx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
-              mCtx.lineWidth = 1;
-              mCtx.stroke();
-              mCtx.fillText('-', ix, iy + 3.5);
-            }
+      } else if (dev === 'MOSFET_D') {
+        const vp = isN ? -4.0 : 4.0;
+        const idss = 10.0;
+        const ratio = isN ? (1 - v1 / vp) : (1 - v1 / vp);
+        const vdsMag = Math.abs(v2);
+        paramTxt = `Vp = ${vp.toFixed(1)} V | Idss = 10 mA`;
+        if ((isN && v1 <= vp) || (!isN && v1 >= vp)) {
+          id = 0; chOpen = 0; regime = 'Corte (Agotado)';
+          desc = `El campo eléctrico vació el canal preexistente; Id = 0.`;
+          color = '#fb7185';
+        } else {
+          const eff = Math.max(0, Math.min(1.6, ratio));
+          const satId = idss * eff * eff;
+          const vov = isN ? (v1 - vp) : (vp - v1);
+          chOpen = Math.min(1, eff / 1.4);
+          if (vdsMag < vov) {
+            id = satId * (vdsMag / vov) * (2 - vdsMag / vov);
+            regime = 'Óhmica / Triodo';
+            desc = (isN ? v1 > 0 : v1 < 0) ? 'Canal enriquecido trabajando en zona óhmica.' : 'Canal parcialmente agotado en zona óhmica.';
+            color = '#fbbf24';
+          } else {
+            id = satId;
+            regime = (isN ? v1 > 0 : v1 < 0) ? 'Saturación (Enriquecimiento)' : 'Saturación (Deplexión)';
+            desc = (isN ? v1 > 0 : v1 < 0) ? 'Vgs atrae más portadores; Id supera Idss.' : 'Vgs repele portadores; Id < Idss.';
+            color = '#34d399';
+          }
+        }
+      } else if (dev === 'JFET') {
+        const vp = isN ? -4.0 : 4.0;
+        const idss = 10.0;
+        const vdsMag = Math.abs(v2);
+        paramTxt = `Vp = ${vp.toFixed(1)} V | Idss = 10 mA`;
+        if ((isN && v1 <= vp) || (!isN && v1 >= vp)) {
+          id = 0; chOpen = 0; regime = 'Corte (Pinch-off total)';
+          desc = `Las regiones de agotamiento de las uniones PN se tocan y cierran el canal.`;
+          color = '#fb7185';
+        } else {
+          const vov = isN ? (v1 - vp) : (vp - v1);
+          const ratio = 1 - v1 / vp;
+          const satId = idss * ratio * ratio;
+          chOpen = Math.max(0.08, Math.min(1, ratio));
+          if (vdsMag < vov) {
+            id = satId * (vdsMag / vov) * (2 - vdsMag / vov);
+            regime = 'Óhmica (Lineal)';
+            desc = `Las compuertas PN en inversa estrechan el canal de forma progresiva.`;
+            color = '#fbbf24';
+          } else {
+            id = satId;
+            regime = 'Saturación';
+            desc = `Estrangulamiento (pinch-off) en el extremo del Drain; Id estabilizada.`;
+            color = '#34d399';
+          }
+        }
+      } else {
+        // BJT
+        paramTxt = `β = 100 | Vbe(on) = 0.7 V`;
+        if (v1 < 0.6) {
+          ib = 0; id = 0; chOpen = 0; regime = 'Corte';
+          desc = `Unión base-emisor sin polarización directa suficiente; no hay inyección.`;
+          color = '#fb7185';
+        } else {
+          ib = Math.min(0.4, (v1 - 0.58) * 1.1);
+          const icSat = 100 * ib;
+          if (v2 < 0.35) {
+            id = icSat * (v2 / 0.35);
+            chOpen = Math.min(1, id / 25);
+            regime = 'Saturación';
+            desc = `Ambas uniones en directa; corriente limitada por Vce/Vec.`;
+            color = '#fbbf24';
+          } else {
+            id = icSat;
+            chOpen = Math.min(1, id / 25);
+            regime = 'Activa directa';
+            desc = `Portadores inyectados del Emisor cruzan la Base delgada hacia el Colector.`;
+            color = '#34d399';
           }
         }
       }
+      return { id, ib, regime, desc, color, paramTxt, chOpen };
+    }
 
-      // Dibujar Canal N (cuando existe)
-      if (channelLeftH > 1) {
-        const chGrad = mCtx.createLinearGradient(0, subY, 0, subY + Math.max(channelLeftH, channelRightH));
-        chGrad.addColorStop(0, 'rgba(37, 99, 235, 0.92)');
-        chGrad.addColorStop(1, 'rgba(56, 189, 248, 0.55)');
-        mCtx.fillStyle = chGrad;
-        mCtx.beginPath();
-        mCtx.moveTo(chX, subY);
-        mCtx.lineTo(chX + chW, subY);
-        mCtx.lineTo(chX + chW, subY + channelRightH);
-        mCtx.quadraticCurveTo(chX + chW * 0.5, subY + (channelLeftH + channelRightH) * 0.55, chX, subY + channelLeftH);
-        mCtx.closePath();
-        mCtx.fill();
-
-        mCtx.strokeStyle = 'rgba(125, 211, 252, 0.8)';
-        mCtx.lineWidth = 1.5;
-        mCtx.stroke();
+    function syncInputs() {
+      state.v1 = parseFloat(ctrl1.value);
+      state.v2 = parseFloat(ctrl2.value);
+      ctrl1Val.textContent = `${state.v1.toFixed(state.dev === 'BJT' ? 2 : 1)} V`;
+      ctrl2Val.textContent = `${state.v2.toFixed(1)} V`;
+      const m = computeModel(state.dev, state.pol, state.v1, state.v2);
+      regimeTitle.textContent = m.regime;
+      regimeTitle.style.color = m.color;
+      regimeDesc.textContent = m.desc;
+      regimeBox.style.borderLeftColor = m.color;
+      if (state.dev === 'BJT') {
+        m1Label.textContent = 'Corriente Ic';
+        m1Val.textContent = `${m.id.toFixed(2)} mA`;
+        m2Label.textContent = 'Corriente Ib';
+        m2Val.textContent = `${(m.ib * 1000).toFixed(0)} µA`;
+      } else {
+        m1Label.textContent = 'Corriente Id';
+        m1Val.textContent = `${m.id.toFixed(2)} mA`;
+        m2Label.textContent = 'Parámetro';
+        m2Val.textContent = m.paramTxt;
       }
+      drawCurve(m);
+    }
 
-      // 3. Regiones N+ (Source y Drain)
-      const nGrad = mCtx.createLinearGradient(0, subY, 0, subY + nH);
-      nGrad.addColorStop(0, '#1d4ed8');
-      nGrad.addColorStop(1, '#1e3a8a');
+    function drawCurve(m) {
+      const w = curveCanvas.width / devicePixelRatio;
+      const h = curveCanvas.height / devicePixelRatio;
+      cctx.clearRect(0, 0, w, h);
 
-      // Source N+
-      mCtx.fillStyle = nGrad;
-      mCtx.beginPath();
-      mCtx.roundRect(sX, subY, nW, nH, [0, 0, 12, 12]);
-      mCtx.fill();
-      mCtx.strokeStyle = '#60a5fa';
-      mCtx.lineWidth = 1.5;
-      mCtx.stroke();
+      const pad = 28;
+      cctx.strokeStyle = '#334155';
+      cctx.lineWidth = 1;
+      cctx.beginPath();
+      cctx.moveTo(pad, 14);
+      cctx.lineTo(pad, h - pad);
+      cctx.lineTo(w - 14, h - pad);
+      cctx.stroke();
 
-      // Drain N+
-      mCtx.fillStyle = nGrad;
-      mCtx.beginPath();
-      mCtx.roundRect(dX, subY, nW, nH, [0, 0, 12, 12]);
-      mCtx.fill();
-      mCtx.strokeStyle = '#60a5fa';
-      mCtx.stroke();
+      const minX = parseFloat(ctrl1.min);
+      const maxX = parseFloat(ctrl1.max);
+      const maxY = state.dev === 'BJT' ? 40 : 28;
 
-      mCtx.fillStyle = '#dbeafe';
-      mCtx.font = 'bold 14px Inter, sans-serif';
-      mCtx.textAlign = 'center';
-      mCtx.fillText('N⁺ (Source)', sX + nW / 2, subY + nH - 12);
-      mCtx.fillText('N⁺ (Drain)', dX + nW / 2, subY + nH - 12);
+      cctx.strokeStyle = '#38bdf8';
+      cctx.lineWidth = 2;
+      cctx.beginPath();
+      for (let i = 0; i <= 60; i++) {
+        const vx = minX + (maxX - minX) * (i / 60);
+        const res = computeModel(state.dev, state.pol, vx, state.v2);
+        const px = pad + ((vx - minX) / (maxX - minX)) * (w - pad - 14);
+        const py = (h - pad) - Math.min(1, res.id / maxY) * (h - pad - 18);
+        if (i === 0) cctx.moveTo(px, py); else cctx.lineTo(px, py);
+      }
+      cctx.stroke();
 
-      // 4. Capa Aislante de Óxido de Silicio (SiO2)
-      const oxGrad = mCtx.createLinearGradient(0, oxideY, 0, oxideY + oxideH);
-      oxGrad.addColorStop(0, '#475569');
-      oxGrad.addColorStop(1, '#334155');
-      mCtx.fillStyle = oxGrad;
-      mCtx.fillRect(chX - nW * 0.25, oxideY, chW + nW * 0.5, oxideH);
-      mCtx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
-      mCtx.lineWidth = 1;
-      mCtx.strokeRect(chX - nW * 0.25, oxideY, chW + nW * 0.5, oxideH);
+      // Punto de operación
+      const cx = pad + ((state.v1 - minX) / (maxX - minX)) * (w - pad - 14);
+      const cy = (h - pad) - Math.min(1, m.id / maxY) * (h - pad - 18);
+      cctx.fillStyle = m.color;
+      cctx.beginPath();
+      cctx.arc(cx, cy, 5, 0, Math.PI * 2);
+      cctx.fill();
 
-      mCtx.fillStyle = '#cbd5e1';
-      mCtx.font = '600 11px JetBrains Mono, monospace';
-      mCtx.fillText('Óxido Aislante SiO₂', devX + devW / 2, oxideY + oxideH / 2 + 4);
+      cctx.fillStyle = '#94a3b8';
+      cctx.font = '11px system-ui';
+      cctx.fillText(state.dev === 'BJT' ? 'Ic vs Vbe' : 'Id vs Vgs', pad + 6, 20);
+      cctx.fillText(`${minX}V`, pad - 6, h - 10);
+      cctx.fillText(`${maxX}V`, w - 34, h - 10);
+    }
 
-      // 5. Terminales Metálicos (Gate, Source, Drain)
-      const metalH = oxideY - topMetalY;
-      // Source Metal
-      mCtx.fillStyle = '#94a3b8';
-      mCtx.fillRect(sX + nW * 0.2, topMetalY, nW * 0.5, metalH + oxideH);
-      // Drain Metal
-      mCtx.fillRect(dX + nW * 0.3, topMetalY, nW * 0.5, metalH + oxideH);
-      // Gate Metal
-      mCtx.fillStyle = state.vgs > 0 ? '#38bdf8' : state.vgs < 0 ? '#fb7185' : '#94a3b8';
-      mCtx.beginPath();
-      mCtx.roundRect(chX - nW * 0.15, topMetalY, chW + nW * 0.3, metalH, [8, 8, 0, 0]);
-      mCtx.fill();
+    function drawSimulation(ts) {
+      const w = simCanvas.width / devicePixelRatio;
+      const h = simCanvas.height / devicePixelRatio;
+      sctx.clearRect(0, 0, w, h);
 
-      // Líneas de conexión y etiquetas superiores
-      mCtx.strokeStyle = '#cbd5e1';
-      mCtx.lineWidth = 2.5;
-      // S
-      mCtx.beginPath();
-      mCtx.moveTo(sX + nW * 0.45, topMetalY);
-      mCtx.lineTo(sX + nW * 0.45, topMetalY - 22);
-      mCtx.stroke();
-      // D
-      mCtx.beginPath();
-      mCtx.moveTo(dX + nW * 0.55, topMetalY);
-      mCtx.lineTo(dX + nW * 0.55, topMetalY - 22);
-      mCtx.stroke();
-      // G
-      mCtx.beginPath();
-      mCtx.moveTo(devX + devW / 2, topMetalY);
-      mCtx.lineTo(devX + devW / 2, topMetalY - 22);
-      mCtx.stroke();
+      const m = computeModel(state.dev, state.pol, state.v1, state.v2);
+      const isN = state.pol === 'N';
+      const carrierColor = isN ? '#22d3ee' : '#fb7185';
+      const subColor = isN ? '#3b1d2a' : '#163047';
+      const wellColor = isN ? '#164e63' : '#7f1d3a';
 
-      mCtx.font = 'bold 13px JetBrains Mono, monospace';
-      mCtx.fillStyle = '#e2e8f0';
-      mCtx.fillText('S (0 V)', sX + nW * 0.45, topMetalY - 30);
-      mCtx.fillStyle = '#34d399';
-      mCtx.fillText(`D (+${state.vds.toFixed(1)} V)`, dX + nW * 0.55, topMetalY - 30);
-      mCtx.fillStyle = state.vgs > 0 ? '#38bdf8' : state.vgs < 0 ? '#fb7185' : '#e2e8f0';
-      mCtx.fillText(`G (${state.vgs >= 0 ? '+' : ''}${state.vgs.toFixed(1)} V)`, devX + devW / 2, topMetalY - 30);
+      const bx = w * 0.14;
+      const bw = w * 0.72;
+      const by = h * 0.28;
+      const bh = h * 0.56;
 
-      // Cargas en la placa del Gate
-      if (Math.abs(state.vgs) > 0.15) {
-        const sign = state.vgs > 0 ? '+' : '-';
-        mCtx.fillStyle = '#0f172a';
-        mCtx.font = 'bold 14px JetBrains Mono, monospace';
-        const numCharges = Math.min(9, Math.max(3, Math.floor(Math.abs(state.vgs) * 1.6)));
-        for (let i = 0; i < numCharges; i++) {
-          const cx = chX + (i + 0.5) * (chW / numCharges);
-          mCtx.fillText(sign, cx, topMetalY + metalH * 0.65);
+      if (state.dev === 'MOSFET_E' || state.dev === 'MOSFET_D') {
+        // Sustrato
+        sctx.fillStyle = subColor;
+        sctx.fillRect(bx, by, bw, bh);
+        sctx.strokeStyle = '#334155';
+        sctx.strokeRect(bx, by, bw, bh);
+
+        // Regiones Source y Drain
+        const rw = bw * 0.22, rh = bh * 0.34;
+        sctx.fillStyle = wellColor;
+        sctx.fillRect(bx + 12, by, rw, rh);
+        sctx.fillRect(bx + bw - rw - 12, by, rw, rh);
+
+        // SiO2
+        sctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+        sctx.fillRect(bx + rw + 6, by - 22, bw - 2 * rw - 12, 22);
+        sctx.strokeStyle = '#38bdf8';
+        sctx.strokeRect(bx + rw + 6, by - 22, bw - 2 * rw - 12, 22);
+
+        // Gate metálico
+        sctx.fillStyle = '#94a3b8';
+        sctx.fillRect(bx + rw + 18, by - 36, bw - 2 * rw - 36, 14);
+
+        // Canal activo
+        const chLeft = bx + 12 + rw;
+        const chRight = bx + bw - 12 - rw;
+        const chW = chRight - chLeft;
+        const chH = 6 + m.chOpen * 32;
+        if (m.chOpen > 0.01) {
+          sctx.fillStyle = isN ? 'rgba(34, 211, 238, 0.28)' : 'rgba(251, 113, 133, 0.28)';
+          sctx.beginPath();
+          sctx.moveTo(chLeft, by);
+          sctx.lineTo(chRight, by);
+          const taper = (Math.abs(state.v2) > 3 ? 0.35 : 0.85);
+          sctx.lineTo(chRight, by + chH * taper);
+          sctx.lineTo(chLeft, by + chH);
+          sctx.closePath();
+          sctx.fill();
         }
 
-        // Flechas de Campo Eléctrico a través del SiO2
-        mCtx.strokeStyle = state.vgs > 0 ? 'rgba(56, 189, 248, 0.85)' : 'rgba(251, 113, 133, 0.85)';
-        mCtx.lineWidth = 1.8;
-        const numArrows = 5;
-        for (let i = 0; i < numArrows; i++) {
-          const ax = chX + (i + 0.5) * (chW / numArrows);
-          const y1 = state.vgs > 0 ? oxideY + 3 : oxideY + oxideH - 3;
-          const y2 = state.vgs > 0 ? oxideY + oxideH - 3 : oxideY + 3;
-          mCtx.beginPath();
-          mCtx.moveTo(ax, y1);
-          mCtx.lineTo(ax, y2);
-          mCtx.stroke();
-          // Punta
-          const dir = state.vgs > 0 ? 1 : -1;
-          mCtx.beginPath();
-          mCtx.moveTo(ax - 4, y2 - dir * 4);
-          mCtx.lineTo(ax, y2);
-          mCtx.lineTo(ax + 4, y2 - dir * 4);
-          mCtx.stroke();
-        }
-      }
+        // Etiquetas
+        sctx.fillStyle = '#e2e8f0';
+        sctx.font = 'bold 13px system-ui';
+        sctx.textAlign = 'center';
+        sctx.fillText('GATE (G)', w / 2, by - 44);
+        sctx.fillText(isN ? 'S (N+)' : 'S (P+)', bx + 12 + rw / 2, by + rh / 2 + 4);
+        sctx.fillText(isN ? 'D (N+)' : 'D (P+)', bx + bw - 12 - rw / 2, by + rh / 2 + 4);
+        sctx.fillStyle = '#cbd5e1';
+        sctx.font = '12px system-ui';
+        sctx.fillText(isN ? 'Sustrato tipo P' : 'Sustrato tipo N', w / 2, by + bh - 20);
+        sctx.fillStyle = '#7dd3fc';
+        sctx.fillText('SiO₂ (Aislante)', w / 2, by - 7);
 
-      // 6. Animar Huecos (+) en el Sustrato P
-      substrateHoles.forEach(h => {
-        // Si Vgs es negativo, se atraen hacia arriba (acumulación)
-        // Si Vgs es positivo, son repelidos hacia abajo (agotamiento)
-        const baseY = subY + depletionDepth + 14;
-        const minY = state.vgs < -0.2 ? subY + 12 : Math.min(subY + subH - 40, baseY);
-        const maxY = subY + subH - 36;
-        const hx = devX + 20 + h.x * (devW - 40) + Math.sin(state.time * h.speed + h.phase) * 6;
-        const targetY = minY + h.y * Math.max(10, maxY - minY);
-        const hy = targetY + Math.cos(state.time * h.speed + h.phase) * 4;
-
-        mCtx.beginPath();
-        mCtx.arc(hx, hy, 6, 0, Math.PI * 2);
-        mCtx.strokeStyle = '#fb7185';
-        mCtx.lineWidth = 1.5;
-        mCtx.stroke();
-        mCtx.fillStyle = '#fb7185';
-        mCtx.font = 'bold 10px JetBrains Mono, monospace';
-        mCtx.fillText('+', hx, hy + 3.5);
-      });
-
-      // 7. Animar Electrones (-) dentro de N+ Source y Drain
-      nPlusElectrons.forEach(e => {
-        const bx = e.side === 'S' ? sX : dX;
-        const ex = bx + 12 + e.x * (nW - 24) + Math.sin(state.time * 2 + e.phase) * 4;
-        const ey = subY + 12 + e.y * (nH - 38) + Math.cos(state.time * 2 + e.phase) * 3;
-        drawElectron(ex, ey);
-      });
-
-      // 8. Animar Electrones (-) fluyendo por el Canal N (S → D)
-      if (channelLeftH > 2) {
-        const flowSpeed = (state.id / 6.0) * 0.018 + (state.vds > 0 ? 0.002 : 0);
-        const activeCount = Math.floor(Math.max(8, state.conductivity * channelElectrons.length));
-        for (let i = 0; i < activeCount; i++) {
-          const e = channelElectrons[i];
-          if (state.vds > 0) {
-            e.x += flowSpeed * e.speedFactor;
-            if (e.x > 1) e.x -= 1;
+        // Partículas fluyendo en el canal
+        const flowSpeed = (m.id / 12) * 0.014;
+        state.particles.forEach((p, idx) => {
+          if (idx < Math.floor(20 + m.chOpen * 70) && m.chOpen > 0.02) {
+            p.x = (p.x + flowSpeed * p.speed) % 1;
+            const px = chLeft + p.x * chW;
+            const py = by + 6 + p.y * Math.max(8, chH - 10);
+            sctx.fillStyle = carrierColor;
+            sctx.beginPath();
+            sctx.arc(px, py, 3.2, 0, Math.PI * 2);
+            sctx.fill();
           }
-          const localH = channelLeftH + (channelRightH - channelLeftH) * e.x;
-          const ex = chX + e.x * chW;
-          const ey = subY + 7 + e.y * Math.max(4, localH - 12);
-          drawElectron(ex, ey);
-        }
+        });
+      } else if (state.dev === 'JFET') {
+        // Cuerpo/Canal
+        sctx.fillStyle = isN ? '#164e63' : '#7f1d3a';
+        sctx.fillRect(bx, by, bw, bh);
+        sctx.strokeStyle = '#334155';
+        sctx.strokeRect(bx, by, bw, bh);
+
+        // Compuertas P+ o N+ superior e inferior
+        const gw = bw * 0.56, gx = w / 2 - gw / 2;
+        const dep = (1 - m.chOpen) * (bh * 0.36);
+
+        // Zonas de agotamiento
+        sctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+        sctx.fillRect(gx - 8, by + 22, gw + 16, dep);
+        sctx.fillRect(gx - 8, by + bh - 22 - dep, gw + 16, dep);
+
+        sctx.fillStyle = isN ? '#7f1d3a' : '#164e63';
+        sctx.fillRect(gx, by, gw, 26);
+        sctx.fillRect(gx, by + bh - 26, gw, 26);
+
+        sctx.fillStyle = '#e2e8f0';
+        sctx.font = 'bold 13px system-ui';
+        sctx.textAlign = 'center';
+        sctx.fillText(isN ? 'GATE (P+)' : 'GATE (N+)', w / 2, by + 17);
+        sctx.fillText(isN ? 'GATE (P+)' : 'GATE (N+)', w / 2, by + bh - 9);
+        sctx.fillText('SOURCE', bx + 42, by + bh / 2 + 4);
+        sctx.fillText('DRAIN', bx + bw - 42, by + bh / 2 + 4);
+
+        const chTop = by + 26 + dep;
+        const chBot = by + bh - 26 - dep;
+        const chH = Math.max(2, chBot - chTop);
+        const flowSpeed = (m.id / 12) * 0.015;
+
+        state.particles.forEach((p, idx) => {
+          if (m.id > 0.05 && idx < 65) {
+            p.x = (p.x + flowSpeed * p.speed) % 1;
+            const px = bx + 12 + p.x * (bw - 24);
+            const py = chTop + p.y * chH;
+            sctx.fillStyle = carrierColor;
+            sctx.beginPath();
+            sctx.arc(px, py, 3.2, 0, Math.PI * 2);
+            sctx.fill();
+          }
+        });
+      } else {
+        // BJT (Emisor | Base | Colector)
+        const ew = bw * 0.34, bwBase = bw * 0.14, cw = bw - ew - bwBase;
+        sctx.fillStyle = isN ? '#164e63' : '#7f1d3a';
+        sctx.fillRect(bx, by, ew, bh);
+        sctx.fillStyle = isN ? '#7f1d3a' : '#164e63';
+        sctx.fillRect(bx + ew, by, bwBase, bh);
+        sctx.fillStyle = isN ? '#155e75' : '#881337';
+        sctx.fillRect(bx + ew + bwBase, by, cw, bh);
+
+        sctx.strokeStyle = '#334155';
+        sctx.strokeRect(bx, by, bw, bh);
+
+        sctx.fillStyle = '#e2e8f0';
+        sctx.font = 'bold 13px system-ui';
+        sctx.textAlign = 'center';
+        sctx.fillText(isN ? 'EMISOR (N+)' : 'EMISOR (P+)', bx + ew / 2, by + 24);
+        sctx.fillText(isN ? 'BASE (P)' : 'BASE (N)', bx + ew + bwBase / 2, by + 24);
+        sctx.fillText(isN ? 'COLECTOR (N)' : 'COLECTOR (P)', bx + ew + bwBase + cw / 2, by + 24);
+
+        const flowSpeed = (m.id / 25) * 0.018;
+        state.particles.forEach((p, idx) => {
+          if (m.id > 0.1 && idx < 80) {
+            p.x = (p.x + flowSpeed * p.speed) % 1;
+            const px = bx + 10 + p.x * (bw - 20);
+            const py = by + 42 + p.y * (bh - 58);
+            sctx.fillStyle = carrierColor;
+            sctx.beginPath();
+            sctx.arc(px, py, 3.2, 0, Math.PI * 2);
+            sctx.fill();
+          }
+        });
       }
+
+      requestAnimationFrame(drawSimulation);
     }
 
-    function drawElectron(x, y) {
-      mCtx.beginPath();
-      mCtx.arc(x, y, 5.5, 0, Math.PI * 2);
-      mCtx.fillStyle = '#38bdf8';
-      mCtx.fill();
-      mCtx.fillStyle = '#082f49';
-      mCtx.font = 'bold 10px JetBrains Mono, monospace';
-      mCtx.textAlign = 'center';
-      mCtx.fillText('-', x, y + 3.2);
-    }
-
-    /**
-     * Dibuja la curva característica Id vs Vgs con punto móvil
-     */
-    function drawGraph() {
-      const rect = graphCanvas.parentElement.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      if (graphCanvas.width !== Math.floor(rect.width * dpr) || graphCanvas.height !== Math.floor(rect.height * dpr)) {
-        graphCanvas.width = Math.floor(rect.width * dpr);
-        graphCanvas.height = Math.floor(rect.height * dpr);
-      }
-      gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const W = rect.width;
-      const H = rect.height;
-      gCtx.clearRect(0, 0, W, H);
-
-      const padL = 40, padR = 16, padT = 18, padB = 30;
-      const plotW = W - padL - padR;
-      const plotH = H - padT - padB;
-
-      const vMin = state.type === 'E' ? -2 : -5;
-      const vMax = state.type === 'E' ? 6 : 4;
-      const iMax = state.type === 'E' ? 12 : 34;
-
-      const mapX = v => padL + ((v - vMin) / (vMax - vMin)) * plotW;
-      const mapY = i => padT + plotH - Math.min(1, i / iMax) * plotH;
-
-      // Cuadrícula
-      gCtx.strokeStyle = 'rgba(51, 65, 85, 0.5)';
-      gCtx.lineWidth = 1;
-      for (let i = 0; i <= 4; i++) {
-        const y = padT + (i / 4) * plotH;
-        gCtx.beginPath();
-        gCtx.moveTo(padL, y);
-        gCtx.lineTo(W - padR, y);
-        gCtx.stroke();
-      }
-
-      // Eje Y (Vgs = 0)
-      const xZero = mapX(0);
-      gCtx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
-      gCtx.beginPath();
-      gCtx.moveTo(xZero, padT);
-      gCtx.lineTo(xZero, padT + plotH);
-      gCtx.stroke();
-
-      // Eje X (Id = 0)
-      gCtx.strokeStyle = 'rgba(148, 163, 184, 0.7)';
-      gCtx.beginPath();
-      gCtx.moveTo(padL, padT + plotH);
-      gCtx.lineTo(W - padR, padT + plotH);
-      gCtx.stroke();
-
-      // Línea de referencia Vth / Vp
-      const vRef = state.type === 'E' ? state.vthE : state.vpD;
-      const xRef = mapX(vRef);
-      gCtx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
-      gCtx.setLineDash([4, 4]);
-      gCtx.beginPath();
-      gCtx.moveTo(xRef, padT);
-      gCtx.lineTo(xRef, padT + plotH);
-      gCtx.stroke();
-      gCtx.setLineDash([]);
-
-      gCtx.fillStyle = '#fbbf24';
-      gCtx.font = '10px JetBrains Mono, monospace';
-      gCtx.textAlign = 'center';
-      gCtx.fillText(state.type === 'E' ? 'Vth' : 'Vp', xRef, padT - 5);
-
-      // Curva Id vs Vgs
-      gCtx.strokeStyle = '#38bdf8';
-      gCtx.lineWidth = 2.5;
-      gCtx.beginPath();
-      const steps = 80;
-      for (let s = 0; s <= steps; s++) {
-        const v = vMin + (s / steps) * (vMax - vMin);
-        const idVal = calculateId(state.type, v, state.vds);
-        const px = mapX(v);
-        const py = mapY(idVal);
-        if (s === 0) gCtx.moveTo(px, py);
-        else gCtx.lineTo(px, py);
-      }
-      gCtx.stroke();
-
-      // Punto actual móvil
-      const curX = mapX(state.vgs);
-      const curY = mapY(state.id);
-      gCtx.beginPath();
-      gCtx.arc(curX, curY, 6, 0, Math.PI * 2);
-      gCtx.fillStyle = '#34d399';
-      gCtx.fill();
-      gCtx.lineWidth = 2;
-      gCtx.strokeStyle = '#ecfdf5';
-      gCtx.stroke();
-
-      // Etiquetas ejes
-      gCtx.fillStyle = '#94a3b8';
-      gCtx.font = '10px JetBrains Mono, monospace';
-      gCtx.textAlign = 'center';
-      gCtx.fillText(`${vMin}V`, padL, H - 10);
-      gCtx.fillText('0V', xZero, H - 10);
-      gCtx.fillText(`${vMax}V`, W - padR - 4, H - 10);
-      gCtx.fillText('Vgs', W / 2, H - 2);
-
-      gCtx.textAlign = 'right';
-      gCtx.fillText(`${iMax}`, padL - 6, padT + 6);
-      gCtx.fillText('0', padL - 6, padT + plotH + 3);
-      gCtx.fillText('mA', padL - 6, padT + plotH / 2);
-    }
-
-    function animate() {
-      state.time += 0.03;
-      drawMosfet();
-      drawGraph();
-      requestAnimationFrame(animate);
-    }
-
-    // Event Listeners
-    btnTypeE.addEventListener('click', () => setDeviceType('E'));
-    btnTypeD.addEventListener('click', () => setDeviceType('D'));
-    sliderVgs.addEventListener('input', (e) => {
-      state.vgs = parseFloat(e.target.value);
-      updatePhysicsAndUI();
-    });
-    sliderVds.addEventListener('input', (e) => {
-      state.vds = parseFloat(e.target.value);
-      updatePhysicsAndUI();
+    document.querySelectorAll('#deviceBtns button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#deviceBtns button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.dev = btn.dataset.dev;
+        configureControls();
+      });
     });
 
-    window.addEventListener('load', () => {
-      initParticles();
-      setDeviceType('E');
-      animate();
+    document.querySelectorAll('#polBtns button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#polBtns button').forEach(b => b.classList.remove('pol-active'));
+        btn.classList.add('pol-active');
+        state.pol = btn.dataset.pol;
+        configureControls();
+      });
     });
+
+    ctrl1.addEventListener('input', syncInputs);
+    ctrl2.addEventListener('input', syncInputs);
+
+    resizeCanvases();
+    initParticles();
+    configureControls();
+    requestAnimationFrame(drawSimulation);
   </script>
 </body>
 </html>
